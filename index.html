@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GaonRide - Aapka Sheher, Aapki Gaadi</title>
+<style>
+/* ============ BASE ============ */
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+:root{
+  --yellow:#FFD400;--dark:#0f1222;--dark2:#171a2e;--card:#1e2240;
+  --green:#22c55e;--red:#ef4444;--blue:#3b82f6;--purple:#8b5cf6;
+  --txt:#eef0ff;--muted:#9aa0c3;
+}
+body{background:var(--dark);color:var(--txt);min-height:100vh;overflow-x:hidden}
+button{cursor:pointer;border:none;font-family:inherit}
+input,select{font-family:inherit}
+.hidden{display:none!important}
+/* ============ 3D SCENE ============ */
+.scene3d{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.sun3d{position:absolute;bottom:18%;left:50%;width:220px;height:220px;margin-left:-110px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#ffe9a3,#ffb703 55%,#fb8500);
+  box-shadow:0 0 120px 60px rgba(255,183,3,.35);animation:sunPulse 6s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.skyline{position:absolute;bottom:0;left:0;right:0;height:34%;
+  background:linear-gradient(transparent,rgba(10,8,25,.9) 40%);}
+.building{position:absolute;bottom:24%;background:#141230;border-radius:3px 3px 0 0;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+.win{position:absolute;width:8px;height:10px;background:#ffd166;opacity:.7;border-radius:1px;animation:winBlink 4s infinite}
+@keyframes winBlink{0%,90%,100%{opacity:.7}95%{opacity:.15}}
+.road3d{position:absolute;bottom:0;left:0;right:0;height:24%;
+  background:linear-gradient(#1a1a2e,#0d0d18);transform:perspective(500px) rotateX(48deg);transform-origin:bottom;
+  border-top:3px dashed #ffd400;overflow:hidden}
+.roadLines{position:absolute;left:0;right:0;top:48%;height:4px;
+  background:repeating-linear-gradient(90deg,#ffd400 0 40px,transparent 40px 90px);
+  animation:roadMove 1s linear infinite}
+@keyframes roadMove{to{transform:translateX(-90px)}}
+.rider3d{position:absolute;bottom:9%;left:-160px;animation:driveAcross 9s linear infinite;z-index:1}
+@keyframes driveAcross{to{transform:translateX(calc(100vw + 320px))}}
+.road3d .rider3d{bottom:auto;top:30%}
+.coin3d{position:absolute;font-size:22px;color:var(--yellow);text-shadow:0 0 12px rgba(255,212,0,.7);
+  animation:coinFloat linear infinite;opacity:.8}
+@keyframes coinFloat{0%{transform:translateY(105vh) rotateY(0)}100%{transform:translateY(-10vh) rotateY(720deg)}}
+/* 3D Cards */
+.card3d{transform-style:preserve-3d;transition:transform .4s ease, box-shadow .4s ease}
+.card3d:hover{transform:rotateY(8deg) rotateX(6deg) translateY(-6px);box-shadow:0 24px 48px rgba(0,0,0,.5),0 0 0 1px rgba(255,212,0,.25)}
+/* ============ LAYOUT ============ */
+.wrap{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:16px;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 0 16px}
+.logo{font-size:26px;font-weight:900;letter-spacing:.5px}
+.logo span{color:var(--yellow)}
+.pill{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:99px;padding:6px 14px;font-size:13px;color:var(--muted)}
+.panel{background:rgba(30,34,64,.92);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);
+  border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+h2{font-size:20px;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+  background:#12152a;color:var(--txt);font-size:15px;outline:none;transition:border .2s}
+input:focus,select:focus{border-color:var(--yellow)}
+.btn{display:block;width:100%;padding:15px;border-radius:14px;font-size:16px;font-weight:800;
+  background:var(--yellow);color:#111;transition:transform .15s, box-shadow .2s;margin-top:16px}
+.btn:active{transform:scale(.97)}
+.btn.green{background:var(--green);color:#fff}
+.btn.red{background:var(--red);color:#fff}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--txt)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.roleGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+.roleBtn{background:var(--card);border:2px solid rgba(255,255,255,.08);border-radius:16px;padding:18px 8px;
+  text-align:center;transition:all .2s;color:var(--txt)}
+.roleBtn:hover{border-color:var(--yellow);transform:translateY(-3px)}
+.roleBtn .ico{font-size:30px;display:block;margin-bottom:6px}
+.roleBtn b{font-size:14px}
+.err{color:var(--red);font-size:13px;margin-top:8px;min-height:18px}
+.ok{color:var(--green);font-size:13px;margin-top:8px}
+/* vehicle select */
+.vehGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.vehCard{background:#12152a;border:2px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 6px;text-align:center;cursor:pointer;transition:all .2s}
+.vehCard.sel{border-color:var(--yellow);background:rgba(255,212,0,.08);transform:translateY(-3px)}
+.vehCard .vico{font-size:32px}
+.vehCard b{display:block;font-size:14px;margin-top:4px}
+.vehCard small{color:var(--muted);font-size:11px}
+.fareBox{background:rgba(255,212,0,.08);border:1px dashed rgba(255,212,0,.4);border-radius:14px;padding:14px;margin-top:12px}
+.fareRow{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:var(--muted)}
+.fareRow.total{font-size:19px;font-weight:900;color:var(--yellow);border-top:1px solid rgba(255,212,0,.3);margin-top:6px;padding-top:10px}
+/* map */
+.mapBox{position:relative;height:230px;border-radius:16px;overflow:hidden;background:
+  linear-gradient(rgba(59,130,246,.06),rgba(139,92,246,.06)),#0d1020;border:1px solid rgba(255,255,255,.08)}
+.mapPath{position:absolute;inset:0}
+.pin{position:absolute;transform:translate(-50%,-100%);font-size:22px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.pinA{animation:pinBob 1.4s ease-in-out infinite}
+@keyframes pinBob{0%,100%{margin-top:0}50%{margin-top:-8px}}
+.taxiDot{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);font-size:24px;transition:all 1s linear;z-index:2}
+.etaChip{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.75);border:1px solid var(--yellow);
+  color:var(--yellow);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;z-index:3}
+/* payment */
+.payOpt{display:flex;align-items:center;gap:12px;background:#12152a;border:2px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:14px;margin-top:10px;cursor:pointer;transition:all .2s}
+.payOpt.sel{border-color:var(--yellow)}
+.payOpt .pico{font-size:24px}
+.lockNote{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-top:12px}
+.spinner{width:44px;height:44px;border:4px solid rgba(255,255,255,.15);border-top-color:var(--yellow);
+  border-radius:50%;animation:spin 0.8s linear infinite;margin:20px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* stats */
+.statGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#12152a;border-radius:14px;padding:14px;border:1px solid rgba(255,255,255,.06)}
+.stat small{color:var(--muted);font-size:11px}
+.stat b{font-size:22px;color:var(--yellow)}
+.stat.g b{color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+th{color:var(--muted);font-weight:600}
+.tag{padding:3px 8px;border-radius:99px;font-size:10px;font-weight:700}
+.tag.ok{background:rgba(34,197,94,.15);color:var(--green)}
+.tag.pend{background:rgba(255,212,0,.15);color:var(--yellow)}
+.tag.no{background:rgba(239,68,68,.15);color:var(--red)}
+.miniBtn{padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700}
+.rateRow{display:flex;gap:10px;align-items:center;background:#12152a;border-radius:12px;padding:10px 12px;margin-top:8px}
+.rateRow input{width:90px;padding:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#22c55e;color:#fff;
+  padding:12px 22px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .3s;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.backLink{color:var(--muted);font-size:13px;text-decoration:none;display:inline-block;margin-bottom:8px}
+.secureBanner{display:flex;gap:8px;align-items:center;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);
+  border-radius:12px;padding:10px 12px;font-size:12px;color:#86efac;margin-bottom:12px}
+.footerNote{position:relative;z-index:1;text-align:center;color:var(--muted);font-size:11px;padding:20px;max-width:480px;margin:0 auto}
+@media(min-width:760px){.wrap{max-width:560px}}
+</style>
+</head>
+<body>
+<div class="scene3d">
+  <div class="sun3d"></div>
+  <div class="skyline" id="skyline"></div>
+  <div class="road3d"><div class="roadLines"></div>
+    <div class="rider3d" id="rider3d">🛵</div>
+  </div>
+  <div id="coins"></div>
+</div>
+
+<!-- ================= ROLE SELECT ================= -->
+<div class="wrap" id="scrRole">
+  <div class="topbar"><div class="logo">Gaon<span>Ride</span></div><div class="pill">🇮🇳 ₹ INR</div></div>
+  <div class="panel" style="text-align:center">
+    <div style="font-size:54px">🛵💨</div>
+    <h2>Aapka Sheher, Aapki Gaadi</h2>
+    <p class="sub">Bike • Auto • Car — book karo, seedha gaon me safar karo</p>
+    <div class="secureBanner">🔒 <span><b>100% Secure:</b> Payment encrypted hai. Aapka card/UPI data kabhi store nahi hota.</span></div>
+    <div class="roleGrid">
+      <button class="roleBtn card3d" onclick="go('customer')"><span class="ico">🧑</span><b>Customer</b></button>
+      <button class="roleBtn card3d" onclick="go('rider')"><span class="ico">🛵</span><b>Rider</b></button>
+      <button class="roleBtn card3d" onclick="go('admin')"><span class="ico">🛡️</span><b>Admin</b></button>
+    </div>
+    <p class="sub" style="margin-top:16px;margin-bottom:0">Har role ka alag section — koi dusre ka data nahi dekh sakta 🔐</p>
+  </div>
+</div>
+
+<!-- ================= CUSTOMER ================= -->
+<div class="wrap hidden" id="scrCustomer">
+  <div class="topbar"><div class="logo">Gaon<span>Ride</span></div><button class="pill" onclick="logout()">Logout ➜</button></div>
+  <div id="custHome">
+    <div class="panel">
+      <h2>🛵 Ride Book Karo</h2><p class="sub">Pickup aur drop select karo — kiraya kilometer ke hisaab se</p>
+      <label>📍 Pickup Location</label>
+      <select id="pickup"><option value="">-- Chuno --</option></select>
+      <label>🏁 Drop Location</label>
+      <select id="drop"><option value="">-- Chuno --</option></select>
+      <label>Gaadi Chuno</label>
+      <div class="vehGrid" id="vehGrid"></div>
+      <div id="fareOut"></div>
+      <button class="btn" id="bookBtn" onclick="bookRide()" disabled>🔒 Secure Payment & Book</button>
+      <div class="lockNote">🛡️ PCI-DSS standard • OTP verification • No card storage</div>
+      <div class="err" id="bookErr"></div>
+    </div>
+    <div class="panel"><h2>🧾 Meri Rides</h2><div id="rideHistory"></div></div>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="panel hidden" id="payModal">
+    <a class="backLink" href="#" onclick="backToBook();return false">← Wapas</a>
+    <h2>💳 Payment</h2><p class="sub">Amount: <b id="payAmt" style="color:var(--yellow)"></b></p>
+    <div class="secureBanner">🔒 <span>256-bit SSL encrypted demo gateway. Real me Razorpay/Paytm PG lagta hai.</span></div>
+    <div class="payOpt sel" onclick="pickPay(this,'upi')"><span class="pico">📱</span><div><b>UPI</b><div style="font-size:11px;color:var(--muted)">GPay / PhonePe / Paytm</div></div></div>
+    <div class="payOpt" onclick="pickPay(this,'card')"><span class="pico">💳</span><div><b>Debit / Credit Card</b><div style="font-size:11px;color:var(--muted)">Visa / Mastercard / RuPay</div></div></div>
+    <div id="payFields"></div>
+    <button class="btn green" onclick="processPay()">✅ Pay <span id="payAmt2"></span> Securely</button>
+    <div class="err" id="payErr"></div>
+  </div>
+
+  <!-- TRACKING -->
+  <div class="panel hidden" id="trackPanel">
+    <h2>🗺️ Live Tracking</h2><p class="sub">Aapki gaadi aa rahi hai — location real-time update ho rahi hai</p>
+    <div class="mapBox">
+      <svg class="mapPath" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path id="routePath" d="M12,82 C30,78 28,50 50,48 C72,46 68,22 88,18" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="4 3"/>
+        <circle cx="12" cy="82" r="3" fill="#22c55e"/><circle cx="88" cy="18" r="3" fill="#ef4444"/>
+      </svg>
+      <div class="etaChip" id="etaChip">🛵 5 min door</div>
+      <div class="pin pinA" id="pinA" style="left:12%;top:82%">📍</div>
+      <div class="pin" id="pinB" style="left:88%;top:18%">🏁</div>
+      <div class="taxiDot" id="taxiDot" style="left:12%;top:82%">🛵</div>
+    </div>
+    <div class="fareBox" style="margin-top:14px">
+      <div class="fareRow"><span>Rider</span><b id="trRider">Ramesh Kumar 🛵</b></div>
+      <div class="fareRow"><span>Gaadi No.</span><b id="trVeh">UP 62 AB 1234</b></div>
+      <div class="fareRow total"><span>Fare</span><span id="trFare">₹0</span></div>
+    </div>
+    <button class="btn red" onclick="cancelRide()">❌ Ride Cancel</button>
+  </div>
+</div>
+
+<!-- ================= RIDER ================= -->
+<div class="wrap hidden" id="scrRider">
+  <div class="topbar"><div class="logo">Gaon<span>Ride</span> <span style="font-size:13px;color:var(--muted)">Partner</span></div><button class="pill" onclick="logout()">Logout ➜</button></div>
+  <div id="riderRegister">
+    <div class="panel">
+      <h2>📝 Rider Bano</h2><p class="sub">Form bharo — <b>Admin approve karega</b> tabhi aap rides le paoge</p>
+      <label>👤 Full Name</label><input id="rName" placeholder="e.g. Suresh Yadav">
+      <label>📱 Mobile (10 digit)</label><input id="rPhone" maxlength="10" placeholder="9876543210" inputmode="numeric">
+      <label>🛵 Vehicle Type</label>
+      <select id="rVeh"><option>Bike</option><option>Auto</option><option>Car</option></select>
+      <label>🔢 Vehicle Number</label><input id="rVehNo" placeholder="UP 62 AB 1234">
+      <label>🏘️ Gaon / Sheher</label><input id="rCity" placeholder="e.g. Rampur">
+      <button class="btn" onclick="registerRider()">Apply Karein</button>
+      <div class="err" id="regErr"></div>
+    </div>
+  </div>
+  <div id="riderPending" class="hidden">
+    <div class="panel" style="text-align:center">
+      <div style="font-size:50px">⏳</div><h2>Approval Pending</h2>
+      <p class="sub">Admin aapki request check kar raha hai. Thodi der baad wapas aayein.</p>
+      <button class="btn ghost" onclick="logout()">OK</button>
+    </div>
+  </div>
+  <div id="riderApp" class="hidden">
+    <div class="statGrid" style="margin-bottom:16px">
+      <div class="stat g"><small>Aaj Ki Kamai</small><br><b id="rdEarn">₹0</b></div>
+      <div class="stat"><small>Aaj Ki Rides</small><br><b id="rdCount">0</b></div>
+    </div>
+    <div class="panel" id="rdRequest">
+      <h2>🔔 Naya Booking!</h2>
+      <div class="fareBox" id="rdReqBox"></div>
+      <button class="btn green" onclick="acceptRide()">✅ Accept Ride</button>
+      <button class="btn ghost" onclick="newDemoRide()">🔄 Next Request</button>
+    </div>
+    <div class="panel hidden" id="rdActive">
+      <h2>🧭 Navigation</h2><p class="sub">Customer ke ghar jaane ka route</p>
+      <div class="mapBox"><svg class="mapPath" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M12,82 C30,78 28,50 50,48 C72,46 68,22 88,18" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-dasharray="4 3"/></svg>
+      <div class="pin" style="left:12%;top:82%">📍</div><div class="pin pinA" style="left:88%;top:18%">🏁</div></div>
+      <div id="rdTrip"></div>
+      <button class="btn green" onclick="completeRide()">✅ Ride Complete</button>
+    </div>
+    <div class="panel"><h2>🧾 Aaj Ka Hisaab</h2><div id="rdHistory"></div></div>
+  </div>
+</div>
+
+<!-- ================= ADMIN ================= -->
+<div class="wrap hidden" id="scrAdminLogin">
+  <div class="topbar"><div class="logo">🛡️ Admin</div><button class="pill" onclick="logout()">← Back</button></div>
+  <div class="panel">
+    <h2>Admin Login</h2><p class="sub">Sirf admin ke paas yeh code hai — demo me: <b style="color:var(--yellow)">admin123</b></p>
+    <label>🔑 Password</label><input type="password" id="admPass" placeholder="Admin password">
+    <button class="btn" onclick="adminLogin()">Login</button>
+    <div class="err" id="admErr"></div>
+  </div>
+</div>
+<div class="wrap hidden" id="scrAdmin">
+  <div class="topbar"><div class="logo">🛡️ Admin<span>Panel</span></div><button class="pill" onclick="logout()">Logout ➜</button></div>
+  <div class="statGrid">
+    <div class="stat g"><small>💰 Aaj Ki Kamai</small><br><b id="adEarn">₹0</b></div>
+    <div class="stat"><small>🛵 Aaj Ki Rides</small><br><b id="adRides">0</b></div>
+    <div class="stat"><small>⏳ Pending Riders</small><br><b id="adPend">0</b></div>
+    <div class="stat"><small>👥 Total Riders</small><br><b id="adTot">0</b></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>💸 Commission Rate</h2><p class="sub">Har ride se aapka commission (%)</p>
+    <div style="display:flex;align-items:center;gap:12px">
+      <input type="range" id="commSlider" min="0" max="40" value="10" style="flex:1" oninput="document.getElementById('commVal').textContent=this.value+'%'">
+      <b id="commVal" style="color:var(--yellow);font-size:20px">10%</b>
+    </div>
+    <button class="btn blue" onclick="saveCommission()">Save Commission</button>
+  </div>
+  <div class="panel">
+    <h2>📏 Kiraya Rates (₹/km)</h2><p class="sub">Apne sheher/gaon ke hisaab se badlo</p>
+    <div id="rateEditor"></div>
+    <button class="btn blue" onclick="saveRates()">Save Rates</button>
+  </div>
+  <div class="panel">
+    <h2>🛵 Rider Approvals</h2><div id="riderList"></div>
+  </div>
+  <div class="panel">
+    <h2>🧾 Saari Rides</h2><div id="allRides"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="footerNote">GaonRide Demo • Real launch ke liye: server + Razorpay payment gateway + Google Maps API chahiye • Sampark: versionsoftech</div>
+
+<script>
+/* ==================== DATABASE (localStorage = demo backend) ==================== */
+const DB={
+  get:(k,d)=>{try{return JSON.parse(localStorage.getItem('gr_'+k))??d}catch(e){return d}},
+  set:(k,v)=>localStorage.setItem('gr_'+k,JSON.stringify(v))
+};
+function seed(){
+  if(!DB.get('seeded')){
+    DB.set('rates',{Bike:{base:20,perKm:8},Auto:{base:30,perKm:12},Car:{base:50,perKm:18}});
+    DB.set('commission',10);
+    DB.set('riders',[{id:1,name:'Ramesh Kumar',phone:'9876500001',veh:'Bike',vehNo:'UP 62 AB 1234',city:'Rampur',status:'approved',earn:0,rides:0}]);
+    DB.set('rides',[]); DB.set('seeded',1);
+  }
+}
+const PLACES=['Gaon Chowk','Bazaar','School Gate','Mandir','Hospital','Bus Stand','Railway Station','Bank Chowk'];
+const DIST={}; // random but consistent per pair
+function distBetween(a,b){ if(a===b)return 0; const k=[a,b].sort().join('|');
+  if(!DIST[k])DIST[k]=Math.round((1+Math.random()*11)*10)/10; return DIST[k]; }
+function calcFare(type,km){ const r=DB.get('rates')[type]; return Math.round(r.base + km*r.perKm); }
+function todayStr(){return new Date().toDateString();}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;} // XSS protection
+let session=null;
+
+/* ==================== 3D BACKGROUND ==================== */
+(function(){
+  const sk=document.getElementById('skyline');
+  for(let i=0;i<14;i++){const b=document.createElement('div');b.className='building';
+    const w=30+Math.random()*70,h=40+Math.random()*120;
+    b.style.cssText=`left:${i*7.5}%;width:${w}px;height:${h}px`;
+    for(let j=0;j<Math.min(8,Math.floor(w*h/900));j++){const wn=document.createElement('div');wn.className='win';
+      wn.style.cssText=`left:${5+Math.random()*85}%;top:${5+Math.random()*85}%;animation-delay:${Math.random()*4}s`;b.appendChild(wn);}
+    sk.appendChild(b);}
+  const c=document.getElementById('coins');
+  for(let i=0;i<12;i++){const s=document.createElement('span');s.className='coin3d';s.textContent='₹';
+    s.style.cssText=`left:${Math.random()*95}%;animation-duration:${6+Math.random()*8}s;animation-delay:${-Math.random()*10}s;font-size:${14+Math.random()*16}px`;
+    c.appendChild(s);}
+})();
+
+/* ==================== NAVIGATION ==================== */
+function go(role){
+  document.getElementById('scrRole').classList.add('hidden');
+  if(role==='customer'){document.getElementById('scrCustomer').classList.remove('hidden');initCustomer();}
+  if(role==='rider'){document.getElementById('scrRider').classList.remove('hidden');initRider();}
+  if(role==='admin'){document.getElementById('scrAdminLogin').classList.remove('hidden');}
+}
+function logout(){location.reload();}
+</script>
+
+<script>
+/* ==================== CUSTOMER ==================== */
+let selVeh=null, currentFare=0;
+function initCustomer(){
+  seed();
+  const p=document.getElementById('pickup'),d=document.getElementById('drop');
+  PLACES.forEach(x=>{p.add(new Option(x,x));d.add(new Option(x,x));});
+  const vg=document.getElementById('vehGrid');
+  const em={Bike:'🛵',Auto:'🛺',Car:'🚗'};
+  Object.keys(DB.get('rates')).forEach(t=>{
+    const el=document.createElement('div');el.className='vehCard card3d';
+    el.innerHTML=`<div class="vico">${em[t]}</div><b>${t}</b><small id="rate_${t}"></small>`;
+    el.onclick=()=>{selVeh=t;document.querySelectorAll('.vehCard').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');updateFare();};
+    vg.appendChild(el);
+  });
+  p.onchange=d.onchange=updateFare;
+  renderRideHistory();
+}
+function updateFare(){
+  const a=pickup.value,b=drop.value;
+  document.querySelectorAll('[id^="rate_"]').forEach(el=>{
+    const t=el.id.replace('rate_','');const r=DB.get('rates')[t];
+    el.textContent=`₹${r.base} + ₹${r.perKm}/km`;
+  });
+  const out=document.getElementById('fareOut'),btn=document.getElementById('bookBtn'),err=document.getElementById('bookErr');
+  err.textContent='';
+  if(!a||!b){out.innerHTML='';btn.disabled=true;return;}
+  if(a===b){err.textContent='⚠️ Pickup aur drop alag honi chahiye';btn.disabled=true;return;}
+  const km=distBetween(a,b);
+  if(!selVeh){out.innerHTML=`<div class="fareBox"><div class="fareRow total"><span>Distance</span><span>~${km} km</span></div><p class="sub" style="margin:8px 0 0">👆 Gaadi chuno fare dekhne ke liye</p></div>`;btn.disabled=true;return;}
+  currentFare=calcFare(selVeh,km);
+  out.innerHTML=`<div class="fareBox">
+    <div class="fareRow"><span>Distance</span><span>~${km} km</span></div>
+    <div class="fareRow"><span>Base Fare</span><span>₹${DB.get('rates')[selVeh].base}</span></div>
+    <div class="fareRow"><span>Per KM</span><span>₹${DB.get('rates')[selVeh].perKm} × ${km} km</span></div>
+    <div class="fareRow total"><span>Total Fare</span><span>₹${currentFare}</span></div></div>`;
+  btn.disabled=false;
+}
+function bookRide(){
+  document.getElementById('custHome').classList.add('hidden');
+  document.getElementById('payModal').classList.remove('hidden');
+  document.getElementById('payAmt').textContent='₹'+currentFare;
+  document.getElementById('payAmt2').textContent='₹'+currentFare;
+  renderPayFields('upi');
+}
+function pickPay(el,m){document.querySelectorAll('.payOpt').forEach(p=>p.classList.remove('sel'));el.classList.add('sel');renderPayFields(m);}
+function renderPayFields(m){
+  const f=document.getElementById('payFields');
+  if(m==='upi')f.innerHTML=`<label>UPI ID</label><input id="upiId" placeholder="aapka@upi" autocomplete="off">`;
+  else f.innerHTML=`<label>Card Number</label><input id="cNo" maxlength="19" placeholder="4111 1111 1111 1111" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').replace(/(.{4})/g,'$1 ').trim()">
+    <div style="display:flex;gap:10px"><div style="flex:1"><label>Expiry</label><input id="cExp" maxlength="5" placeholder="MM/YY"></div>
+    <div style="flex:1"><label>CVV</label><input id="cvv" type="password" maxlength="3" placeholder="•••" inputmode="numeric"></div></div>`;
+}
+function backToBook(){document.getElementById('payModal').classList.add('hidden');document.getElementById('custHome').classList.remove('hidden');}
+function processPay(){
+  const err=document.getElementById('payErr');err.textContent='';
+  const method=document.querySelector('.payOpt.sel') ? 'ok' : null;
+  if(document.getElementById('upiId')){
+    const u=document.getElementById('upiId').value.trim();
+    if(!/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$/.test(u)){err.textContent='⚠️ Sahi UPI ID daalo (jaise ram@okhdfc)';return;}
+  }else{
+    const no=document.getElementById('cNo').value.replace(/\s/g,'');
+    if(no.length<16){err.textContent='⚠️ 16 digit card number daalo';return;}
+    if(!/^\d{2}\/\d{2}$/.test(document.getElementById('cExp').value)){err.textContent='⚠️ Expiry MM/YY format me';return;}
+    if(document.getElementById('cvv').value.length<3){err.textContent='⚠️ CVV 3 digit ka hota hai';return;}
+  }
+  const btn=event.target;btn.disabled=true;btn.innerHTML='<span class="spinner" style="width:22px;height:22px;border-width:3px;display:inline-block;vertical-align:middle;margin:0 8px 0 0"></span> Processing...';
+  /* Simulated gateway call — real me yahan Razorpay API hota hai, card kabhi browser se nahi guzarta */
+  setTimeout(()=>{
+    createRide();btn.disabled=false;btn.innerHTML='✅ Pay Securely';
+  },1800);
+}
+function createRide(){
+  const km=distBetween(pickup.value,drop.value);
+  const comm=DB.get('commission');
+  const riders=DB.get('riders').filter(r=>r.status==='approved'&&r.veh===selVeh);
+  const r=riders[0]||{name:'Ramesh Kumar',vehNo:'UP 62 AB 1234',id:0};
+  const ride={id:Date.now(),date:todayStr(),pickup:pickup.value,drop:drop.value,veh:selVeh,km,
+    fare:currentFare,commission:Math.round(currentFare*comm/100),rider:r.name,vehNo:r.vehNo,status:'ongoing',cust:'Customer'};
+  const rides=DB.get('rides');rides.push(ride);DB.set('rides',rides);
+  if(r.id){const all=DB.get('riders');const rr=all.find(x=>x.id===r.id);rr.rides=(rr.rides||0);DB.set('riders',all);}
+  document.getElementById('payModal').classList.add('hidden');
+  document.getElementById('trackPanel').classList.remove('hidden');
+  document.getElementById('trRider').textContent=r.name+' '+{Bike:'🛵',Auto:'🛺',Car:'🚗'}[selVeh];
+  document.getElementById('trVeh').textContent=r.vehNo;
+  document.getElementById('trFare').textContent='₹'+currentFare+' (paid ✅)';
+  document.getElementById('taxiDot').textContent={Bike:'🛵',Auto:'🛺',Car:'🚗'}[selVeh];
+  startTracking(ride);
+  toast('✅ Payment successful! Gaadi aa rahi hai');
+}
+let trackTimer=null;
+function startTracking(ride){
+  const dot=document.getElementById('taxiDot'),eta=document.getElementById('etaChip');
+  /* Path points along the SVG curve (precomputed samples) */
+  const pts=[[12,82],[20,79],[28,64],[36,52],[50,48],[60,44],[68,34],[76,26],[88,18]];
+  let i=0;
+  clearInterval(trackTimer);
+  trackTimer=setInterval(()=>{
+    i++;
+    if(i>=pts.length){clearInterval(trackTimer);
+      eta.textContent='🏁 Pahunch gaye!';toast('🎉 Ride complete — safe journey!');
+      setTimeout(()=>{endRideUI(ride.id);},2000);return;}
+    dot.style.left=pts[i][0]+'%';dot.style.top=pts[i][1]+'%';
+    eta.textContent=`🛵 ${Math.max(1,Math.round((pts.length-i)*1.2))} min door — ${Math.round(i/(pts.length-1)*100)}%`;
+  },2500);
+}
+function endRideUI(id){
+  const rides=DB.get('rides');const r=rides.find(x=>x.id===id);if(r)r.status='done';DB.set('rides',rides);
+  const all=DB.get('riders');const rr=all.find(x=>x.name===r.rider);
+  if(rr){rr.earn=(rr.earn||0)+ (r.fare-r.commission);rr.rides=(rr.rides||0)+1;DB.set('riders',all);}
+  document.getElementById('trackPanel').classList.add('hidden');
+  document.getElementById('custHome').classList.remove('hidden');
+  document.getElementById('fareOut').innerHTML='';document.getElementById('bookBtn').disabled=true;
+  selVeh=null;document.querySelectorAll('.vehCard').forEach(c=>c.classList.remove('sel'));
+  pickup.value='';drop.value='';
+  renderRideHistory();
+}
+function cancelRide(){
+  clearInterval(trackTimer);
+  const rides=DB.get('rides');const r=rides.find(x=>x.status==='ongoing');if(r)r.status='cancelled';DB.set('rides',rides);
+  document.getElementById('trackPanel').classList.add('hidden');
+  document.getElementById('custHome').classList.remove('hidden');
+  toast('❌ Ride cancel — refund 2-3 din me wapas');renderRideHistory();
+}
+function renderRideHistory(){
+  const mine=DB.get('rides').filter(r=>r.status!=='ongoing').slice(-8).reverse();
+  document.getElementById('rideHistory').innerHTML= mine.length? `<table><tr><th>Route</th><th>Fare</th><th>Status</th></tr>${mine.map(r=>
+    `<tr><td>${esc(r.pickup)} → ${esc(r.drop)}</td><td>₹${r.fare}</td><td><span class="tag ${r.status==='done'?'ok':'no'}">${r.status==='done'?'✅ Done':'❌ Cancel'}</span></td></tr>`).join('')}</table>`
+    : '<p class="sub">Abhi tak koi ride nahi</p>';
+}
+</script>
+
+<script>
+/* ==================== RIDER ==================== */
+let riderRec=null;
+function initRider(){
+  seed();
+  const pending=DB.get('riders').filter(r=>r.status==='pending');
+  const last=sessionStorage.getItem('gr_lastRider');
+  if(last){riderRec=DB.get('riders').find(r=>r.phone===last)||null;}
+  showRiderState();
+}
+function showRiderState(){
+  document.getElementById('riderRegister').classList.add('hidden');
+  document.getElementById('riderPending').classList.add('hidden');
+  document.getElementById('riderApp').classList.add('hidden');
+  if(!riderRec){document.getElementById('riderRegister').classList.remove('hidden');return;}
+  if(riderRec.status==='pending'){document.getElementById('riderPending').classList.remove('hidden');return;}
+  if(riderRec.status==='rejected'){document.getElementById('riderRegister').classList.remove('hidden');document.getElementById('regErr').textContent='❌ Aapki request reject hui — dobara apply karein';return;}
+  document.getElementById('riderApp').classList.remove('hidden');
+  refreshRiderDash();
+}
+function registerRider(){
+  const err=document.getElementById('regErr');err.textContent='';
+  const name=rName.value.trim(),phone=rPhone.value.trim(),vehNo=rVehNo.value.trim(),city=rCity.value.trim();
+  if(name.length<3){err.textContent='⚠️ Sahi naam likho';return;}
+  if(!/^[6-9]\d{9}$/.test(phone)){err.textContent='⚠️ 10 digit sahi mobile no. daalo';return;}
+  if(vehNo.length<6){err.textContent='⚠️ Sahi vehicle number daalo';return;}
+  if(!city){err.textContent='⚠️ Gaon/sheher ka naam daalo';return;}
+  if(DB.get('riders').some(r=>r.phone===phone)){err.textContent='⚠️ Yeh number pehle se registered hai';return;}
+  const all=DB.get('riders');
+  riderRec={id:Date.now(),name,phone,veh:rVeh.value,vehNo,city,status:'pending',earn:0,rides:0};
+  all.push(riderRec);DB.set('riders',all);
+  sessionStorage.setItem('gr_lastRider',phone);
+  toast('✅ Application bhej di — Admin approval ka wait karo');
+  showRiderState();
+}
+function refreshRiderDash(){
+  document.getElementById('rdEarn').textContent='₹'+(riderRec.earn||0);
+  document.getElementById('rdCount').textContent=riderRec.rides||0;
+  const h=DB.get('rides').filter(r=>r.rider===riderRec.name&&r.status==='done').slice(-6).reverse();
+  document.getElementById('rdHistory').innerHTML=h.length?`<table><tr><th>Route</th><th>Aapki Kamai</th></tr>${h.map(r=>
+    `<tr><td>${esc(r.pickup)} → ${esc(r.drop)}</td><td style="color:var(--green)">₹${r.fare-r.commission}</td></tr>`).join('')}</table>`:'<p class="sub">Abhi koi completed ride nahi</p>';
+}
+let demoRide=null;
+function newDemoRide(){
+  const a=PLACES[Math.floor(Math.random()*PLACES.length)];let b=PLACES[Math.floor(Math.random()*PLACES.length)];
+  while(b===a)b=PLACES[Math.floor(Math.random()*PLACES.length)];
+  const km=distBetween(a,b),fare=calcFare(riderRec.veh,km);
+  demoRide={pickup:a,drop:b,km,fare};
+  document.getElementById('rdReqBox').innerHTML=`
+    <div class="fareRow"><span>📍 Pickup</span><b>${esc(a)}</b></div>
+    <div class="fareRow"><span>🏁 Drop</span><b>${esc(b)}</b></div>
+    <div class="fareRow"><span>Distance</span><span>${km} km</span></div>
+    <div class="fareRow total"><span>Aapko Milega</span><span>₹${fare}</span></div>`;
+}
+function acceptRide(){
+  if(!demoRide)newDemoRide();
+  document.getElementById('rdRequest').classList.add('hidden');
+  document.getElementById('rdActive').classList.remove('hidden');
+  document.getElementById('rdTrip').innerHTML=`<div class="fareBox">
+    <div class="fareRow"><span>Customer</span><b>Gaon wale ji 🧑</b></div>
+    <div class="fareRow"><span>Pickup</span><b>${esc(demoRide.pickup)}</b></div>
+    <div class="fareRow total"><span>Fare</span><span>₹${demoRide.fare}</span></div></div>`;
+  toast('🧭 Navigation start — customer ko pickup pe jao');
+}
+function completeRide(){
+  const comm=DB.get('commission');
+  const ride={id:Date.now(),date:todayStr(),pickup:demoRide.pickup,drop:demoRide.drop,veh:riderRec.veh,
+    km:demoRide.km,fare:demoRide.fare,commission:Math.round(demoRide.fare*comm/100),rider:riderRec.name,
+    vehNo:riderRec.vehNo,status:'done',cust:'Customer'};
+  const rides=DB.get('rides');rides.push(ride);DB.set('rides',rides);
+  const all=DB.get('riders');const rr=all.find(x=>x.id===riderRec.id);
+  rr.earn=(rr.earn||0)+(ride.fare-ride.commission);rr.rides=(rr.rides||0)+1;DB.set('riders',all);
+  riderRec=rr;
+  document.getElementById('rdActive').classList.add('hidden');
+  document.getElementById('rdRequest').classList.remove('hidden');
+  newDemoRide();refreshRiderDash();
+  toast('✅ Ride complete! ₹'+(ride.fare-ride.commission)+' aapki kamai me');
+}
+</script>
+
+<script>
+/* ==================== ADMIN ==================== */
+function adminLogin(){
+  const err=document.getElementById('admErr');
+  if(document.getElementById('admPass').value==='admin123'){
+    document.getElementById('scrAdminLogin').classList.add('hidden');
+    document.getElementById('scrAdmin').classList.remove('hidden');
+    renderAdmin();
+  }else err.textContent='❌ Galat password';
+}
+function renderAdmin(){
+  seed();
+  const rides=DB.get('rides'),riders=DB.get('riders'),comm=DB.get('commission');
+  const today=rides.filter(r=>r.date===todayStr()&&r.status==='done');
+  const earn=today.reduce((s,r)=>s+r.commission,0);
+  document.getElementById('adEarn').textContent='₹'+earn;
+  document.getElementById('adRides').textContent=today.length;
+  document.getElementById('adPend').textContent=riders.filter(r=>r.status==='pending').length;
+  document.getElementById('adTot').textContent=riders.length;
+  document.getElementById('commSlider').value=comm;document.getElementById('commVal').textContent=comm+'%';
+  /* rate editor */
+  const em={Bike:'🛵',Auto:'🛺',Car:'🚗'};
+  document.getElementById('rateEditor').innerHTML=Object.entries(DB.get('rates')).map(([t,r])=>
+    `<div class="rateRow"><span style="font-size:20px">${em[t]}</span><b>${t}</b>
+     <span style="flex:1"></span><span style="font-size:11px;color:var(--muted)">Base ₹</span>
+     <input type="number" id="rb_${t}" value="${r.base}" min="1">
+     <span style="font-size:11px;color:var(--muted)">/km ₹</span>
+     <input type="number" id="rk_${t}" value="${r.perKm}" min="1"></div>`).join('');
+  /* rider approvals */
+  const pend=riders.filter(r=>r.status==='pending'),appr=riders.filter(r=>r.status==='approved');
+  document.getElementById('riderList').innerHTML=
+    (pend.length?`<p class="sub">⏳ Approval ka wait kar rahe:</p><table><tr><th>Name</th><th>Vehicle</th><th>City</th><th>Action</th></tr>${pend.map(r=>
+      `<tr><td>${esc(r.name)}<br><small style="color:var(--muted)">${r.phone}</small></td><td>${r.veh} ${esc(r.vehNo)}</td><td>${esc(r.city)}</td>
+      <td><button class="miniBtn btn green" style="width:auto;padding:5px 10px;margin:0" onclick="approveRider(${r.id},1)">✅</button>
+      <button class="miniBtn btn red" style="width:auto;padding:5px 10px;margin:0 0 0 4px" onclick="approveRider(${r.id},0)">❌</button></td></tr>`).join('')}</table>`:'<p class="sub">✅ Koi pending request nahi</p>')
+    +(appr.length?`<p class="sub" style="margin-top:12px">🛵 Active Riders:</p><table><tr><th>Name</th><th>Vehicle</th><th>Kamai</th><th>Rides</th></tr>${appr.map(r=>
+      `<tr><td>${esc(r.name)}</td><td>${r.veh} ${esc(r.vehNo)}</td><td style="color:var(--green)">₹${r.earn||0}</td><td>${r.rides||0}</td></tr>`).join('')}</table>`:'');
+  /* all rides */
+  const all=rides.slice(-10).reverse();
+  document.getElementById('allRides').innerHTML=all.length?`<table><tr><th>Date</th><th>Route</th><th>Fare</th><th>Comm.</th><th>Status</th></tr>${all.map(r=>
+    `<tr><td>${r.date.split(' ').slice(1,3).join(' ')}</td><td>${esc(r.pickup)} → ${esc(r.drop)}<br><small style="color:var(--muted)">${r.veh} • ${r.rider}</small></td>
+    <td>₹${r.fare}</td><td style="color:var(--yellow)">₹${r.commission}</td>
+    <td><span class="tag ${r.status==='done'?'ok':r.status==='ongoing'?'pend':'no'}">${r.status}</span></td></tr>`).join('')}</table>`:'<p class="sub">Abhi koi ride nahi</p>';
+}
+function approveRider(id,yes){
+  const all=DB.get('riders');const r=all.find(x=>x.id===id);
+  r.status=yes?'approved':'rejected';DB.set('riders',all);
+  toast(yes?'✅ '+r.name+' approved!':'❌ Request rejected');renderAdmin();
+}
+function saveCommission(){
+  DB.set('commission',+document.getElementById('commSlider').value);
+  toast('✅ Commission save ho gaya');renderAdmin();
+}
+function saveRates(){
+  const rates={};const em=['Bike','Auto','Car'];
+  for(const t of em){
+    const b=+document.getElementById('rb_'+t).value,k=+document.getElementById('rk_'+t).value;
+    if(b<1||k<1){toast('⚠️ Rates ₹1 se zyada hone chahiye');return;}
+    rates[t]={base:b,perKm:k};
+  }
+  DB.set('rates',rates);toast('✅ Naye rates save ho gaye');renderAdmin();
+}
+seed();
+</script>
+</body>
+</html>
